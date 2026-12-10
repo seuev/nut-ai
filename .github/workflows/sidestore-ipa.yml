@@ -1,0 +1,100 @@
+# Builds an UNSIGNED Nut AI .ipa for SideStore, on GitHub's Macs, so it can be
+# installed from a Windows PC. SideStore signs the app with your own Apple ID
+# when it installs it (free signatures last 7 days; SideStore renews them).
+#
+# This branch is the version publik's install guide builds (the "reviewed
+# version" 6a6b9e7, publikhq.com/nut-ai/install/mac-iphone). Nothing in the app
+# is changed: this file only does on a CI Mac what that guide does by hand:
+#   npm install, npm run data:build, npm run prebuild, then a Release build.
+# The only differences: no Apple team is set (CODE_SIGNING_ALLOWED=NO), and
+# the app is zipped into Payload/ as an .ipa instead of being run from Xcode.
+#
+# HealthKit stays off (the app.config.ts default), which is what a free Apple
+# ID allows anyway.
+
+name: SideStore IPA
+
+on:
+  push:
+    branches: [sidestore]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode and Node
+        run: |
+          xcodebuild -version
+          node --version || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies (guide step 8)
+        run: npm ci
+
+      - name: Build the nutrition database (guide step 9)
+        run: npm run data:build
+
+      - name: The nutrition database is there
+        run: |
+          ls -lh apps/mobile/assets/nutrition.db
+          test "$(stat -f%z apps/mobile/assets/nutrition.db)" -gt 1000000
+
+      - name: Generate the iPhone project (guide step 12)
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild --platform ios --clean --no-install
+          node scripts/use-release-scheme.mjs
+          command -v pod >/dev/null || brew install cocoapods
+          pod --version
+          cd ios && pod install
+
+      - name: Build NutAI.app for iPhone (Release, unsigned)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace NutAI.xcworkspace -scheme NutAI -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/NutAI.app"
+          test -d "$APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Check the app
+        run: |
+          echo "Executable:"; lipo -info "$APP/NutAI"
+          echo "JS bundle:"; ls -lh "$APP/main.jsbundle"
+          echo "Nutrition database in the app:"; find "$APP" -name 'nutrition*.db' -exec ls -lh {} \;
+          test -n "$(find "$APP" -name 'nutrition*.db' -size +1000k)"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' \
+            -c 'Print :CFBundleVersion' -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+
+      - name: Package the unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry NutAI-unsigned.ipa Payload
+          ls -lh NutAI-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NutAI-unsigned-ipa
+          path: ${{ runner.temp }}/ipa/NutAI-unsigned.ipa
+          if-no-files-found: error
