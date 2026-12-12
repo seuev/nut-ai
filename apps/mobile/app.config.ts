@@ -120,6 +120,10 @@ const config: ExpoConfig = {
     // into expo-secure-store — never from EXPO_PUBLIC_*, app config, .env, or EAS
     // secrets. Anything in `extra` ships in the bundle and is readable by anyone.
     bundleId: BUNDLE_ID,
+    // Is HealthKit in this build (SKIP_HEALTHKIT=0)? When it is not, the app
+    // never asks iOS for Health access and shows no Apple Health step or row
+    // (src/health/build.ts).
+    healthKit: !SKIP_HEALTHKIT,
   },
 }
 

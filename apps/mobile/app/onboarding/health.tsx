@@ -1,6 +1,7 @@
-import { router } from 'expo-router'
+import { Redirect, router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { HEALTHKIT_IN_BUILD } from '../../src/health/build'
 import { availability, requestPermissions, type HealthAvailability } from '../../src/health/healthkit'
 import { OnboardingScreen } from '../../src/components/onboarding/Chrome'
 import { nextRoute, stepIndex, TOTAL_STEPS } from '../../src/onboarding/flow'
@@ -41,6 +42,9 @@ export default function HealthScreen() {
   }, [])
 
   const go = () => router.push(nextRoute('health') as never)
+
+  // A build without HealthKit (the default) has no such step: go on to the next one.
+  if (!HEALTHKIT_IN_BUILD) return <Redirect href={nextRoute('health') as never} />
 
   async function connect() {
     if (busy) return

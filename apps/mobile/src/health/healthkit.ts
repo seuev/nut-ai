@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import { HEALTHKIT_IN_BUILD } from './build'
 
 /**
  * HealthKit.
@@ -47,6 +48,9 @@ const WRITE_TYPES = [
 
 async function load() {
   if (Platform.OS !== 'ios') return null
+  // Not in this build: asking iOS for Health access without the entitlement and
+  // usage strings ends the app, so never touch the library then.
+  if (!HEALTHKIT_IN_BUILD) return null
   try {
     return await import('@kingstinct/react-native-healthkit')
   } catch {

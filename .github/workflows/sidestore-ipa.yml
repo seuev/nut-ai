@@ -46,6 +46,10 @@ jobs:
       - name: Install dependencies (guide step 8)
         run: npm ci
 
+      - name: Type-check the app
+        continue-on-error: true
+        run: npm --prefix apps/mobile run typecheck
+
       - name: Build the nutrition database (guide step 9)
         run: npm run data:build
 
@@ -84,6 +88,10 @@ jobs:
           test -n "$(find "$APP" -name 'nutrition*.db' -size +1000k)"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' \
             -c 'Print :CFBundleVersion' -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+          echo "Apple Health in this build (must be false):"
+          CFG="$(find "$APP" -name app.config -path '*EXConstants*' | head -1)"
+          grep -o '"healthKit":[a-z]*' "$CFG"
+          grep -q '"healthKit":false' "$CFG"
 
       - name: Package the unsigned IPA
         run: |

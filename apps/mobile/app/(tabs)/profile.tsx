@@ -4,6 +4,7 @@ import { Alert, Linking } from 'react-native'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ProviderId } from '@nutai/prompt'
+import { HEALTHKIT_IN_BUILD } from '../../src/health/build'
 import { availability, requestPermissions } from '../../src/health/healthkit'
 import { exportAndShareBackup, finishRestore, importBackup, pickBackupFile } from '../../src/data/backup'
 import { currentGoal, resetEverything, setting, type CurrentGoal } from '../../src/data/repo'
@@ -202,24 +203,26 @@ export default function Profile() {
         <Row label="Provider & key" value={providerLabel} onPress={() => router.push('/provider-settings' as never)} />
       </Section>
 
-      <Section title="Apple Health">
-        {healthAvail === 'available' ? (
-          <>
-            <Row
-              label={healthBusy ? 'Connecting…' : 'Connect / Reconnect'}
-              value=""
-              onPress={connectHealth}
-            />
-            <Pressable onPress={() => void Linking.openSettings()} style={{ padding: space.lg, paddingTop: 0 }}>
-              <Text style={[type.caption, { color: theme.textMuted }]}>
-                Already answered the prompt? <Text style={{ color: theme.protein }}>Manage access in Settings</Text>
-              </Text>
-            </Pressable>
-          </>
-        ) : (
-          <Row label="Apple Health" value={healthAvail === 'not-ios' ? 'iOS only' : 'Unavailable on this device'} />
-        )}
-      </Section>
+      {HEALTHKIT_IN_BUILD ? (
+        <Section title="Apple Health">
+          {healthAvail === 'available' ? (
+            <>
+              <Row
+                label={healthBusy ? 'Connecting…' : 'Connect / Reconnect'}
+                value=""
+                onPress={connectHealth}
+              />
+              <Pressable onPress={() => void Linking.openSettings()} style={{ padding: space.lg, paddingTop: 0 }}>
+                <Text style={[type.caption, { color: theme.textMuted }]}>
+                  Already answered the prompt? <Text style={{ color: theme.protein }}>Manage access in Settings</Text>
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <Row label="Apple Health" value={healthAvail === 'not-ios' ? 'iOS only' : 'Unavailable on this device'} />
+          )}
+        </Section>
+      ) : null}
 
       <Section title="Your data">
         <Row label={dataBusy ? 'Working…' : 'Export data'} value="" onPress={exportData} />
